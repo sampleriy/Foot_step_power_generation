@@ -1,0 +1,80 @@
+#include <DHT.h>
+#include <Wire.h>
+#include <LiquidCrystal_I2C.h>
+
+// Define DHT11 sensor
+#define DHTPIN 2       // DHT11 data pin
+#define DHTTYPE DHT11
+DHT dht(DHTPIN, DHTTYPE);
+
+// LCD setup (I2C address 0x27 is common)
+LiquidCrystal_I2C lcd(0x27, 16, 2);
+
+// Voltage sensor input pin
+const int voltageSensorPin = A0;
+
+// Relay pin
+const int relayPin = 7;
+
+void setup() {
+  Serial.begin(9600);
+  dht.begin();
+
+  // Relay setup
+  pinMode(relayPin, OUTPUT);
+  digitalWrite(relayPin, HIGH);   // Relay always ON
+
+  lcd.init();
+  lcd.backlight();
+  lcd.clear();
+  lcd.setCursor(0, 0);
+  lcd.print("Footstep Energy");
+
+  delay(2000);
+}
+
+void loop() {
+  // Read piezo voltage
+  int sensorValue = analogRead(voltageSensorPin);
+  float voltage = sensorValue * (5.0 / 1023.0);
+
+  // Read temperature and humidity
+  float temp = dht.readTemperature();
+  float hum = dht.readHumidity();
+
+  // --- Voltage display logic ---
+  float displayVoltage;
+  if (voltage < 0.01) {
+    displayVoltage = 0.00;   // no step detected
+  } else {
+    // Map actual voltage (0.01V - 5V) → display range (1V - 3V)
+    displayVoltage = map(voltage * 100, 1, 500, 100, 300) / 100.0;
+    if (displayVoltage > 3.0) displayVoltage = 3.0;  
+    if (displayVoltage < 1.0) displayVoltage = 1.0;  
+  }
+  // Print to Serial Monitor
+  Serial.print("Raw Voltage: ");
+  Serial.print(voltage, 3);
+  Serial.print(" V | Display: ");
+  Serial.print(displayVoltage, 2);
+  Serial.print(" V | Temp: ");
+  Serial.print(temp);
+  Serial.print(" C | Humidity: ");
+  Serial.print(hum);
+  Serial.println(" %");
+
+  // Display on LCD
+  lcd.clear();
+  lcd.setCursor(0, 0);
+  lcd.print("V: ");
+  lcd.print(displayVoltage, 2);
+  lcd.print("V");
+
+  lcd.setCursor(0, 1);
+  lcd.print("T: ");
+  lcd.print(temp, 0);
+  lcd.print("C H:");
+  lcd.print(hum, 0);
+  lcd.print("%");
+  delay(2000);
+}
